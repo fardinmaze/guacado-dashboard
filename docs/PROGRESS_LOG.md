@@ -28,3 +28,23 @@
 
 **Next**
 - Dashboard prototype (ANALYSIS.md, plan step 1).
+
+## 2026-12-29: Session 3, demo dashboard
+**Done**
+- Built the Vue 3 + Vite demo (ANALYSIS.md, plan step 1): layout from the NextCart-inspired brief,
+  colour and type from the brand guidelines. Vercel config added.
+- `npm test` (4 tests) and `npm run build` pass. Checked in Chrome: overview, live queue, order
+  actions and reload, branch pause and settings, role switch.
+
+**Assumed (the brief's four blanks, please confirm)**
+- Users: owner, branch manager, kitchen. First numbers: sales, orders, average order, time to
+  ready, on time, cancelled. Frequent actions: order queue, sold out, pause, hours.
+  Problems: late, not started, paused, sold out.
+
+**Not done**
+- Not deployed. No backend or real sign-in. Catering, menu editor and reports are not built.
+- Kitchen dark theme and tablet widths not checked by eye. Accessibility not audited.
+- Changing branch hours does not change when sample orders are generated.
+
+**Next**
+- Deploy to Vercel, get owner feedback, answer the questions in ANALYSIS.md.
