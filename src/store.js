@@ -6,8 +6,9 @@ import locations from './data/locations.seed.json'
 import { buildOrder, catalog, generate, SAMPLE_TAX_RATES } from './data/mock.js'
 import { businessDay, demoOffset, MIN } from './lib/time.js'
 import { IN_PROGRESS, isLate } from './lib/metrics.js'
+import { autoFill, sampleTeam, weekStart } from './lib/schedule.js'
 
-const KEY = 'guacado.dashboard.demo.v1'
+const KEY = 'guacado.manager.demo.v2'
 const offset = demoOffset()
 export const demoClock = offset !== 0
 export const now = ref(Date.now() + offset)
@@ -50,11 +51,41 @@ if (!saved.branches) {
 }
 export const branchBySlug = (slug) => branches.find((b) => b.slug === slug)
 
-export const session = reactive({
-  role: saved.role ?? 'owner',
-  // For the owner this is a filter ('all' or a slug). Staff are tied to one branch.
-  branch: saved.branch ?? 'all',
-})
+// The signed-in manager's branch. The picker exists only so the demo can show others.
+const firstBranch = branches.find((b) => !b.comingSoon).slug
+export const session = reactive({ branch: saved.branch ?? firstBranch })
+export const branch = computed(() => branchBySlug(session.branch) ?? branchBySlug(firstBranch))
+
+// Staff and shifts are kept per branch and filled with sample data the first time.
+const teams = reactive(saved.teams ?? {})
+const schedules = reactive(saved.schedules ?? {})
+watch(
+  () => session.branch,
+  (slug) => {
+    teams[slug] ??= sampleTeam()
+    schedules[slug] ??= autoFill(teams[slug], weekStart(today.value), {})
+  },
+  { immediate: true },
+)
+export const team = computed(() => teams[session.branch])
+export const schedule = computed(() => schedules[session.branch])
+
+export function savePerson(person) {
+  const at = team.value.findIndex((p) => p.id === person.id)
+  if (at < 0) team.value.push({ ...person, id: 'e' + Date.now() })
+  else team.value[at] = person
+}
+export function removePerson(id) {
+  teams[session.branch] = team.value.filter((p) => p.id !== id)
+  for (const [key, who] of Object.entries(schedule.value)) if (who === id) delete schedule.value[key]
+}
+export function assign(key, id) {
+  if (id) schedule.value[key] = id
+  else delete schedule.value[key]
+}
+export function fillWeek(start) {
+  schedules[session.branch] = autoFill(team.value, start, schedule.value)
+}
 
 const generated = generate({ stores: locations.stores, menu, now: now.value, today: today.value, pausedSlugs: DEFAULT_PAUSED })
 const statuses = saved.statuses ?? {}
@@ -63,25 +94,14 @@ const all = generated.orders.concat(added)
 for (const o of all) Object.assign(o, statuses[o.id])
 export const db = shallowRef(markRaw(all))
 
-export const scoped = computed(() =>
-  session.branch === 'all' ? db.value : db.value.filter((o) => o.store === session.branch),
-)
-export const scopedBranches = computed(() =>
-  branches.filter((b) => !b.comingSoon && (session.branch === 'all' || b.slug === session.branch)),
-)
-export const active = computed(() => scoped.value.filter((o) => o.day === today.value && IN_PROGRESS.includes(o.status)))
+export const orders = computed(() => db.value.filter((o) => o.store === session.branch))
+export const todays = computed(() => orders.value.filter((o) => o.day === today.value))
+export const active = computed(() => todays.value.filter((o) => IN_PROGRESS.includes(o.status)))
 export const late = computed(() => active.value.filter((o) => isLate(o, now.value)))
 
 // A new array each time: computed lists only update when the value they read changes.
 function publish(list) {
   db.value = markRaw([...list])
-}
-
-export function setRole(role) {
-  session.role = role
-  if (role === 'owner') session.branch = 'all'
-  else if (session.branch === 'all') session.branch = branches.find((b) => !b.comingSoon).slug
-  persist()
 }
 
 export function setStatus(order, status) {
@@ -94,20 +114,19 @@ export function setStatus(order, status) {
 }
 
 export function simulateOrder() {
-  const open = scopedBranches.value.filter((b) => !b.paused)
-  if (!open.length) return null
-  const branch = open[Math.floor(Math.random() * open.length)]
-  const store = locations.stores.find((s) => s.slug === branch.slug)
-  const todays = db.value.filter((o) => o.store === branch.slug && o.day === today.value)
+  if (branch.value.paused) return null
+  const current = branch.value
+  const store = locations.stores.find((s) => s.slug === current.slug)
+  const todays = db.value.filter((o) => o.store === current.slug && o.day === today.value)
   const order = buildOrder(Math.random, {
-    store: { ...store, taxRate: branch.taxRate },
+    store: { ...store, taxRate: current.taxRate },
     dayKey: today.value,
     placedAt: now.value,
     number: Math.max(0, ...todays.map((o) => o.number)) + 1,
     choose: generated.choose,
   })
   order.status = 'RECEIVED'
-  order.pickupAt = now.value + branch.prepMinutes * MIN
+  order.pickupAt = now.value + current.prepMinutes * MIN
   // Marked so it cannot collide with a generated order after a reload.
   order.id += '|test'
   added.push(order)
@@ -119,10 +138,11 @@ export function simulateOrder() {
 function persist() {
   const data = {
     day: today.value,
-    role: session.role,
     branch: session.branch,
     statuses,
     added,
+    teams,
+    schedules,
     branches: Object.fromEntries(
       branches.map(({ slug, paused, prepMinutes, slotCapacity, taxRate, opensAt, closesAt, soldOut }) => [
         slug,
@@ -137,7 +157,7 @@ function persist() {
   }
 }
 watch(branches, persist, { deep: true })
-watch(() => session.branch, persist)
+watch([() => session.branch, teams, schedules], persist, { deep: true })
 
 export function resetDemo() {
   localStorage.removeItem(KEY)

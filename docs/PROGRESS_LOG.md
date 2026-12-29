@@ -48,3 +48,19 @@
 
 **Next**
 - Deploy to Vercel, get owner feedback, answer the questions in ANALYSIS.md.
+
+## 2026-12-29: Session 4, manager focus
+**Done**
+- Cut the demo to a manager-only, minimal app. Removed owner and kitchen views, order history,
+  charts and ranked lists (still in commit 70d43cf).
+- Added Team and Schedule: skills, weekly availability, time off, hour limits, auto-fill.
+- `npm test` (7 tests) and `npm run build` pass. Checked in Chrome.
+
+**Assumed (please confirm)**
+- Skills: Shift lead, Grill, Line, Prep, Cashier. Shifts: 10-5, 5-11, 11-4.
+- Rules: one shift a day, weekly hour limit, no opening shift after a closing shift.
+
+**Not done**
+- Auto-fill is a simple greedy fill and can leave a gap that a manual swap would close.
+- No sign-in, backend, shift swap requests, labour cost or staff notifications.
+- Branch hours do not change the shift times.

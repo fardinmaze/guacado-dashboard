@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { generate, HISTORY_DAYS } from '../src/data/mock.js'
-import { daily, foldOther, summarize } from '../src/lib/metrics.js'
+import { summarize } from '../src/lib/metrics.js'
 import { businessDay, demoOffset, fromWall, wallParts } from '../src/lib/time.js'
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../src/data/${f}`, import.meta.url)))
@@ -32,10 +32,7 @@ test('sample orders are repeatable, priced, unique and never in the future', () 
   assert.equal(new Set(orders.map((o) => o.day)).size, HISTORY_DAYS)
 })
 
-test('cancelled orders do not count as sales; empty days stay on the axis', () => {
-  const o = { day: '2026-12-29', subtotal: 1000, placedAt: 0, pickupAt: 0, readyAt: null }
-  const list = [{ ...o, status: 'PICKED_UP' }, { ...o, status: 'CANCELLED' }]
-  assert.deepEqual([summarize(list).sales, summarize(list).orders, summarize(list).cancelled], [1000, 1, 1])
-  assert.deepEqual(daily(list, '2026-12-27', '2026-12-29').map((d) => d.sales), [0, 0, 1000])
-  assert.equal(foldOther([1, 2, 3, 4, 5].map((v) => ({ label: `${v}`, value: v }))).at(-1).value, 9)
+test('cancelled orders do not count as sales', () => {
+  const list = [{ subtotal: 1000, status: 'PICKED_UP' }, { subtotal: 1000, status: 'CANCELLED' }]
+  assert.deepEqual(summarize(list), { sales: 1000, orders: 1 })
 })

@@ -1,8 +1,8 @@
 <script setup>
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import Card from '../components/Card.vue'
 import StatusChip from '../components/StatusChip.vue'
-import { active, branchBySlug, now, session, setStatus, simulateOrder } from '../store'
+import { active, now, setStatus, simulateOrder } from '../store'
 import { isLate } from '../lib/metrics'
 import { time } from '../lib/format'
 
@@ -18,10 +18,6 @@ const lanes = computed(() =>
 const PAGE = 12
 const shown = ref({})
 const message = ref('')
-
-const kitchen = ref(session.role === 'kitchen')
-watch(kitchen, (on) => (on ? (document.documentElement.dataset.theme = 'kitchen') : delete document.documentElement.dataset.theme), { immediate: true })
-onUnmounted(() => delete document.documentElement.dataset.theme)
 
 const confirming = ref(null)
 const dialog = ref(null)
@@ -40,15 +36,14 @@ function advance(order, lane) {
 }
 function simulate() {
   const o = simulateOrder()
-  message.value = o ? `New order #${o.number} at ${branchBySlug(o.store).name}.` : 'This branch is paused, so it cannot take orders.'
+  message.value = o ? `New order #${o.number}.` : 'Online ordering is paused.'
 }
 </script>
 
 <template>
   <div class="row between">
-    <h1>Live orders</h1>
+    <h1>Orders</h1>
     <div class="row">
-      <button class="btn sec" :aria-pressed="kitchen" @click="kitchen = !kitchen">{{ kitchen ? 'Light screen' : 'Kitchen screen' }}</button>
       <button class="btn sec" @click="simulate">Add test order</button>
     </div>
   </div>
@@ -61,7 +56,6 @@ function simulate() {
       <article v-for="o in lane.orders.slice(0, shown[lane.status] ?? PAGE)" :key="o.id" class="card ticket" :class="{ late: isLate(o, now) }">
         <div class="row between"><span class="no">#{{ o.number }}</span><StatusChip :status="o.status" :late="isLate(o, now)" /></div>
         <strong>{{ o.guest }} · pickup {{ time(o.pickupAt) }}</strong>
-        <span v-if="session.branch === 'all'" class="muted">{{ branchBySlug(o.store).name }}</span>
         <ul>
           <li v-for="(l, i) in o.lines" :key="i">{{ l.qty }} × {{ l.name }}<div v-if="l.detail" class="muted">{{ l.detail }}</div></li>
         </ul>

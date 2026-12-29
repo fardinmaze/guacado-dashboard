@@ -1,26 +1,19 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import Overview from './views/Overview.vue'
+import Today from './views/Today.vue'
 import LiveOrders from './views/LiveOrders.vue'
-import Orders from './views/Orders.vue'
-import Branches from './views/Branches.vue'
-import MenuAvailability from './views/MenuAvailability.vue'
-import { session } from './store'
+import Team from './views/Team.vue'
+import Schedule from './views/Schedule.vue'
+import StoreSettings from './views/StoreSettings.vue'
 
-const router = createRouter({
+export default createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', component: Overview, meta: { title: 'Overview', roles: ['owner', 'manager'] } },
-    { path: '/live', component: LiveOrders, meta: { title: 'Live orders' } },
-    { path: '/orders', component: Orders, meta: { title: 'Orders', roles: ['owner', 'manager'] } },
-    { path: '/branches', component: Branches, meta: { title: 'Branches', roles: ['owner', 'manager'] } },
-    { path: '/menu', component: MenuAvailability, meta: { title: 'Sold out' } },
+    { path: '/', component: Today },
+    { path: '/orders', component: LiveOrders },
+    { path: '/team', component: Team },
+    { path: '/schedule', component: Schedule },
+    { path: '/store', component: StoreSettings },
     { path: '/:rest(.*)', redirect: '/' },
   ],
   scrollBehavior: () => ({ top: 0 }),
 })
-
-router.beforeEach((to) => {
-  if (to.meta.roles && !to.meta.roles.includes(session.role)) return '/live'
-})
-
-export default router
